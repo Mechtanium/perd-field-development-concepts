@@ -1,0 +1,10 @@
+# The workflow's own Python dependencies. The build installs perd-worker itself.
+# MiniRes (the minires folder) runs from the repository without an install.
+numpy==2.4.1
+scipy==1.17.1
+matplotlib==3.11.1
+tqdm==4.70.0
+struct-tools==0.3.0
+# The optional OPM Flow mode: the Python bindings of OPM, about 52 MB, without system packages.
+opm==2026.10
+opm-simulators==2026.10

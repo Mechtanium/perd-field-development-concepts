@@ -1,5 +1,6 @@
 """.. include:: README.md"""
 
+from importlib.metadata import PackageNotFoundError as _NotFound
 from importlib.metadata import version as _version
 
 from minires.core import ResSim
@@ -13,4 +14,7 @@ from minires.wells import Wells, aquifer_WI, peaceman_WI, well_path
 # in their home modules.
 __all__ = ["ResSim", "grid", "fluids", "wells", "plotting", "tlm", "geostat"]
 
-__version__ = _version("minires")  # single source: `version` in pyproject.toml
+try:
+    __version__ = _version("minires")  # single source: `version` in pyproject.toml
+except _NotFound:  # imported from the folder without an install, as in the PERD workflow
+    __version__ = "0.3.3"

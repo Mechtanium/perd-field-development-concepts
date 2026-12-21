@@ -1,0 +1,18 @@
+# PERD's build and Store settings for this workflow.
+# Guide: https://perd.app/docs/workflows/publishing/#compute-class-perdtoml
+
+[compute]
+# small is 2 vCPU and 8 GiB. Measured on a 4-core cloud machine with two worker
+# processes, as on small: the default MiniRes search (87 simulations of the Egg
+# model at about 2.6 s each) took 105 to 118 s, with a peak of 68 MB in the
+# worker and about 185 MB in each of the two simulation processes. One SPE9 run
+# with OPM Flow takes about 14 s and peaks near 200 MB per process, so a batch
+# of 12 runs on two cores takes about two minutes and stays under 1 GB.
+class = "small"
+
+[workflow]
+summary = "Waterflood concept screening that places injectors and producers, scores layouts by NPV with the MiniRes simulator on the Egg model or OPM Flow on SPE9, and refines them with a surrogate and an evolutionary search."
+tags = ["field-development", "waterflood", "well-placement", "npv", "reservoir-simulation", "surrogate", "egg-model", "spe9", "opm-flow"]
+category = "Reservoir"
+license = "MIT"
+homepage = "https://github.com/Mechtanium/perd-field-development-concepts"
