@@ -11,6 +11,8 @@ import json
 
 import perdlit as pl
 
+from deck_files import grid_rows
+from user_files import json_text, records_of
 from workflow import egg_validation, evaluate_layout, opm_search, opm_validation, sample_inputs, search_concepts
 
 state = pl.session_state
@@ -58,26 +60,22 @@ def egg_map(layouts: list) -> None:
 with pl.sidebar:
     pl.header("Reservoir")
     engine = pl.radio("Simulator", [MINIRES, OPM], key="engine")
-    permeability_csv, wells_csv, deck_zip = "", "", b""
+    grid_file, well_file, deck_file = None, None, None
     cell_size, thickness, porosity = 8.0, 28.0, 0.2
     if engine == MINIRES:
-        source = pl.radio("Grid", ["Egg model", "Upload"], key="source")
-        if source == "Upload":
-            grid_file = pl.file_uploader(
-                "Permeability grid (CSV)", type=["csv", "txt"], key="perm_upload",
-                help="One row per j and one column per i, in mD. Zero or empty marks an inactive cell.",
+        source = pl.radio("Grid", ["Egg model", "My file"], key="source")
+        if source == "My file":
+            grid_file = pl.get_data(
+                "Permeability grid", type="json", key="grid_file",
+                help="A list of rows, one per j, with one permeability in mD per i. Zero or null marks an inactive cell. tools/to_json.py in the workflow's repository makes one from a CSV file.",
             )
-            if grid_file is not None:
-                permeability_csv = grid_file.read().decode("utf-8", errors="replace")
             cell_size = pl.number_input("Cell size (m)", 0.1, 10000.0, 8.0, 1.0, key="cell_size")
             thickness = pl.number_input("Thickness (m)", 0.1, 10000.0, 28.0, 1.0, key="thickness")
             porosity = pl.number_input("Porosity", 0.01, 0.99, 0.2, 0.01, key="porosity")
-        well_file = pl.file_uploader(
-            "Well list (CSV, optional)", type=["csv", "txt"], key="well_upload",
-            help="Columns name, type (INJ or PROD), i and j, 1-based. Empty means the published Egg layout.",
+        well_file = pl.get_data(
+            "Well list (optional)", type="json", key="well_file",
+            help="A list of records with the fields name, type (INJ or PROD), i and j, 1-based. Without a file, the published Egg layout is used. tools/to_json.py in the workflow's repository makes one from a CSV file.",
         )
-        if well_file is not None:
-            wells_csv = well_file.read().decode("utf-8", errors="replace")
         pl.header("Economics")
         oil_price = pl.number_input("Oil price (USD/m³)", 0.0, 10000.0, 126.0, 1.0, key="oil_price")
         water_cost = pl.number_input("Produced water cost (USD/m³)", 0.0, 1000.0, 19.0, 1.0, key="water_cost")
@@ -98,12 +96,10 @@ with pl.sidebar:
             children = pl.number_input("Simulations per round", 1, 50, 6, 1, key="children")
             seed = pl.number_input("Random seed", 0, 2**31 - 1, 1, 1, key="seed")
     else:
-        deck_file = pl.file_uploader(
-            "Deck (zip, optional)", type=["zip"], key="deck_upload",
-            help="One three-phase ECLIPSE .DATA file and its include files. Empty means the bundled SPE9 deck.",
+        deck_file = pl.get_data(
+            "Deck (optional)", type="reservoir-data", key="deck_file",
+            help="One three-phase ECLIPSE .DATA file and its include files. Without a file, the bundled SPE9 deck is used. tools/to_json.py in the workflow's repository makes one from a zip file.",
         )
-        if deck_file is not None:
-            deck_zip = deck_file.read()
         pl.header("Economics")
         o_oil = pl.number_input("Oil price (USD/bbl)", 0.0, 1000.0, 60.0, 1.0, key="o_oil")
         o_gas = pl.number_input("Gas price (USD/Mscf)", 0.0, 100.0, 2.5, 0.1, key="o_gas")
@@ -125,6 +121,8 @@ pl.markdown(
     "are simulated, a surrogate model on layout features screens thousands more, and a short evolutionary search refines "
     "the best. The published layout of the model and the best random layout are the benchmarks."
 )
+# The files, for the operations that read them.
+own = {**({} if grid_file is None else {"permeability_data": grid_file}), **({} if well_file is None else {"wells_data": well_file})}
 search_tab, single_tab, check_tab = pl.tabs(["Concept search", "Evaluate a layout", "Validation"], key="tabs")
 
 with search_tab:
@@ -133,7 +131,7 @@ with search_tab:
             "Search concepts",
             callable=search_concepts,
             kwargs={
-                "permeability_csv": permeability_csv, "wells_csv": wells_csv, "cell_size": cell_size,
+                **own, "cell_size": cell_size,
                 "thickness": thickness, "porosity": porosity, "n_injectors": n_injectors, "n_producers": n_producers,
                 "min_spacing": min_spacing, "min_boundary": min_boundary, "oil_price": oil_price,
                 "water_cost": water_cost, "injection_cost": injection_cost, "discount_rate": discount_rate,
@@ -171,7 +169,7 @@ with search_tab:
             "of the NPV differences, and on held-out layouts they beat the mean in two of three seeds."
         )
         best = rows_of(run, "best")
-        if not permeability_csv:
+        if grid_file is None:
             shown = [("published", published[0][5])] if published else []
             if best:
                 shown.append(("best", best[0][5]))
@@ -191,7 +189,7 @@ with search_tab:
             "Run the next batch" if saved else "Start the search",
             callable=opm_search,
             kwargs={
-                "deck_zip": deck_zip, "state": saved, "runs": o_runs, "min_producers": o_min, "max_producers": o_max,
+                **({} if deck_file is None else {"deck_data": deck_file}), "state": saved, "runs": o_runs, "min_producers": o_min, "max_producers": o_max,
                 "min_spacing": o_spacing, "oil_price": o_oil, "gas_price": o_gas, "water_cost": o_water,
                 "injection_cost": o_inj, "well_cost": o_well, "discount_rate": o_rate, "seed": o_seed,
             },
@@ -226,7 +224,7 @@ with single_tab:
             "Simulate the layout",
             callable=evaluate_layout,
             kwargs={
-                "wells_csv": wells_csv, "permeability_csv": permeability_csv, "cell_size": cell_size,
+                **own, "cell_size": cell_size,
                 "thickness": thickness, "porosity": porosity, "oil_price": oil_price, "water_cost": water_cost,
                 "injection_cost": injection_cost, "discount_rate": discount_rate, "well_cost": well_cost, "years": years,
             },
@@ -243,8 +241,8 @@ with single_tab:
         formats = pl.button("Get the sample input files", callable=sample_inputs, key="samples", type="secondary")
         if formats.state == "done" and formats.result:
             files = json.loads(formats.result)
-            pl.download("Egg permeability (CSV)", files["permeability_csv"].encode(), filename="egg_permeability.csv", mime="text/csv", key="dl_perm")
-            pl.download("Egg wells (CSV)", files["wells_csv"].encode(), filename="egg_wells.csv", mime="text/csv", key="dl_wells")
+            pl.download("Egg permeability (JSON)", lambda: json_text(grid_rows(files["permeability_csv"])).encode(), filename="egg_permeability.json", mime="application/json", key="dl_perm")
+            pl.download("Egg wells (JSON)", lambda: json_text(records_of(files["wells_csv"])).encode(), filename="egg_wells.json", mime="application/json", key="dl_wells")
     else:
         pl.markdown("The OPM mode evaluates layouts within the concept search. The published layout of the deck is always its first simulation.")
 

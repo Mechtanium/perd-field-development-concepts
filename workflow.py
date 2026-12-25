@@ -19,7 +19,9 @@ import threading
 from pathlib import Path
 from typing import Any, AsyncIterator, Iterator
 
-from perd_worker import WorkflowStreamOutput, workflow
+from perd_worker import WorkflowData, WorkflowStreamOutput, workflow
+
+from deck_files import deck_of, grid_of, wells_of
 
 
 def _check(name: str, value: float, low: float, high: float) -> None:
@@ -171,6 +173,8 @@ async def evaluate_layout(
     injection_rate: float = 79.5,
     producer_bhp: float = 395.0,
     years: float = 10.0,
+    permeability_data: WorkflowData = None,
+    wells_data: WorkflowData = None,
 ) -> WorkflowStreamOutput[str, float, float, float, float]:
     """Simulate one layout with MiniRes and price it.
 
@@ -182,7 +186,13 @@ async def evaluate_layout(
 
     The answers are ``("rate", day, oil, water produced, water injected)`` in
     m³/day per report step, then ``("npv", NPV in USD, recovery, 0, 0)``.
+
+    ``permeability_data`` is a grid from PERD's file manager, a list of rows with one permeability per i, and takes the place of ``permeability_csv``.
+
+    ``wells_data`` is a file with the same columns from PERD's file manager and takes the place of ``wells_csv``.
     """
+    wells_csv = await asyncio.to_thread(wells_of, wells_csv, wells_data)
+    permeability_csv = await asyncio.to_thread(grid_of, permeability_csv, permeability_data)
     economics = _economics(oil_price, water_cost, injection_cost, discount_rate, well_cost)
     controls = _controls(injection_rate, producer_bhp, years)
 
@@ -228,6 +238,8 @@ async def search_concepts(
     children: int = 6,
     seed: int = 1,
     workers: int = 2,
+    permeability_data: WorkflowData = None,
+    wells_data: WorkflowData = None,
 ) -> WorkflowStreamOutput[str, int, float, float, float, str, str]:
     """Generate, screen and refine waterflood concepts with MiniRes, and rank them by NPV.
 
@@ -248,7 +260,13 @@ async def search_concepts(
     - ``("best", simulations, NPV, NPV, 0, layout, "best")`` at the end
 
     Layouts are JSON text with 1-based ``injectors`` and ``producers`` cells.
+
+    ``permeability_data`` is a grid from PERD's file manager, a list of rows with one permeability per i, and takes the place of ``permeability_csv``.
+
+    ``wells_data`` is a file with the same columns from PERD's file manager and takes the place of ``wells_csv``.
     """
+    wells_csv = await asyncio.to_thread(wells_of, wells_csv, wells_data)
+    permeability_csv = await asyncio.to_thread(grid_of, permeability_csv, permeability_data)
     limits = dict(n_injectors=(n_injectors, 1, 30), n_producers=(n_producers, 1, 30), workers=(workers, 1, 8))
     for name, (value, low, high) in limits.items():
         _check(name, value, low, high)
@@ -317,6 +335,7 @@ async def opm_search(
     children: int = 6,
     seed: int = 1,
     workers: int = 2,
+    deck_data: WorkflowData = None,
 ) -> WorkflowStreamOutput[str, int, float, float, float, str, str]:
     """Continue a concept search on a 3D three-phase deck with OPM Flow, by at most ``runs`` simulations.
 
@@ -335,7 +354,10 @@ async def opm_search(
     the value of ``published`` and ``best`` and layouts as JSON lists of 1-based
     ``[i, j]`` cells, then ``("state", simulations, published NPV, best NPV,
     1 if finished else 0, state JSON, "state")``.
+
+    ``deck_data`` is a deck from the file manager, an object whose ``files`` hold the texts by their paths, and takes the place of ``deck_zip``.
     """
+    deck_zip = await asyncio.to_thread(deck_of, deck_zip, deck_data)
     _check("runs", runs, 1, 60)
     _check("workers", workers, 1, 8)
     if len(deck_zip) > 100 * 2**20:

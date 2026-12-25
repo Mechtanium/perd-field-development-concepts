@@ -63,9 +63,13 @@ The best concepts reach 98 to 102 % of the published layout, and all of them use
 | `opm_search` | output stream | A batch of an OPM Flow concept search, resumable from its JSON state, so that a call stays short |
 | `opm_validation` | unary | SPE9 in OPM Flow against the stored ECLIPSE run |
 
-An uploaded permeability grid is CSV text with one row per j and one column per i, in mD, where zero or an empty field marks an inactive cell. A well list has the columns name, type (INJ or PROD), i and j, with 1-based indices. An uploaded OPM deck is a zip file with one three-phase `.DATA` file and its include files. Its injectors stay, and its first producer gives the completion layers, the WELSPECS fields and the WCONPROD controls of the concept producers. The SCHEDULE section may use only WELSPECS, COMPDAT, WCONPROD, WCONINJE, TSTEP, DATES, TUNING, RPTRST, RPTSCHED, NEXTSTEP and END.
+A permeability grid of your own has one row per j and one column per i, in mD, where zero or an empty field marks an inactive cell. A well list has the columns name, type (INJ or PROD), i and j, with 1-based indices. An OPM deck of your own is one three-phase `.DATA` file with its include files. Its injectors stay, and its first producer gives the completion layers, the WELSPECS fields and the WCONPROD controls of the concept producers. The SCHEDULE section may use only WELSPECS, COMPDAT, WCONPROD, WCONINJE, TSTEP, DATES, TUNING, RPTRST, RPTSCHED, NEXTSTEP and END.
 
 The method lives in `field_concepts.py` (MiniRes) and `opm_concepts.py` (OPM Flow), which import without PERD.
+
+## A file of your own
+
+On the page, press **Permeability grid**, **Well list** or **Deck**. The buttons offer the JSON files of PERD's file manager, and the operations read the chosen ones themselves. A grid is a list of rows, such as `[[812.0, 640.5, null], ...]`, a well list is a list of records, such as `[{"name": "INJ1", "type": "INJ", "i": 5, "j": 57}, ...]`, and a deck is an object whose `files` hold the texts by their paths. `python tools/to_json.py` makes them from a CSV file or a zipped deck, and the reservoir files of the gNN workflow work as well. In a call from Python, pass connected files as `permeability_data`, `wells_data` and `deck_data`, or CSV text and zip bytes as before.
 
 ## Limitations
 

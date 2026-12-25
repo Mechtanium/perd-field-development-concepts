@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0
+
+- The page takes the user's data from PERD's file manager with **Permeability grid**, **Well list** and **Deck**, as JSON, in place of CSV and zip uploads. `tools/to_json.py` makes such files.
+- `evaluate_layout`, `search_concepts` and `opm_search` accept the files as the new optional parameters `permeability_data`, `wells_data` and `deck_data` and read them from the file manager. Earlier parameters and all answers are unchanged.
+- The workflow is built with perd-worker 0.10, so its worker and its page have read-only files, `/tmp` in memory and 50 MiB of scratch disk each.
+
 ## 0.1.0
 
 - First version as a PERD workflow, built on MiniRes 0.3.3 by Patrick N. Raanes at commit 274bcde.
